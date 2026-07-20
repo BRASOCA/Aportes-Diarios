@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Pró-labore e Aportes</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        /* Custom Scrollbar for history */
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        /* Toast animation */
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        @keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
+        .toast-enter { animation: slideIn 0.3s ease-out forwards; }
+        .toast-exit { animation: fadeOut 0.3s ease-out forwards; }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen pb-12">
+
+    <!-- Toast Container -->
+    <div id="toast_container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <header class="bg-indigo-600 text-white shadow-md mb-8">
+        <div class="max-w-6xl mx-auto px-4 py-6 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="bg-white/20 p-3 rounded-lg backdrop-blur-sm">
+                    <i class="fa-solid fa-calculator text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-bold leading-tight">Calc Pró-labore</h1>
+                    <p class="text-indigo-200 text-sm">Gestão de Lucro e Aportes Diários</p>
+                </div>
+            </div>
+            <div class="hidden sm:flex items-center gap-2 text-sm bg-indigo-700/50 px-4 py-2 rounded-full border border-indigo-500">
+                <i class="fa-solid fa-cloud text-indigo-300"></i>
+                <span id="sync_status">Sincronizando...</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            
+            <!-- COLUNA ESQUERDA: Calculadora -->
+            <div class="lg:col-span-5 space-y-6">
+                
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8 relative overflow-hidden">
+                    <div class="absolute top-0 right-0 w-32 h-32 bg-indigo-50 rounded-bl-full -z-10"></div>
+                    
+                    <h2 class="text-xl font-bold mb-6 flex items-center gap-2">
+                        <i class="fa-solid fa-money-bill-trend-up text-emerald-500"></i>
+                        Entrada e Despesas
+                    </h2>
+
+                    <!-- Data do Aporte -->
+                    <div class="mb-6 flex flex-col sm:flex-row justify-between sm:items-center gap-3 bg-indigo-50/50 p-4 rounded-xl border border-indigo-100">
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700">Data do Registro</label>
+                            <p class="text-xs text-slate-500 mt-0.5">Selecione o dia deste aporte</p>
+                        </div>
+                        <input type="date" id="input_date" class="bg-white border border-slate-200 text-slate-700 text-sm rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 block p-2.5 font-medium shadow-sm outline-none cursor-pointer">
+                    </div>
+
+                    <!-- Lucro Líquido -->
+                    <div class="mb-6">
+                        <label class="block text-sm font-semibold text-slate-700 mb-2">Lucro Líquido Diário</label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                                <span class="text-slate-400 font-medium">R$</span>
+                            </div>
+                            <input type="number" id="input_lucro" value="480.00" class="w-full pl-12 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all font-medium text-lg text-slate-700" placeholder="0.00">
+                        </div>
+                    </div>
+
+                    <div class="h-px w-full bg-slate-100 my-6"></div>
+
+                    <!-- Despesas Fixas -->
+                    <h3 class="text-sm font-bold text-slate-400 uppercase tracking-wider mb-4">Despesas Diárias Fixas</h3>
+                    
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Publicidade</label>
+                            <div class="relative">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none"><span class="text-slate-400 text-sm">R$</span></div>
+                                <input type="number" id="input_pub" value="150.00" class="input-calc w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm font-medium">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Logística (Aluguel)</label>
+                            <div class="relative">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none"><span class="text-slate-400 text-sm">R$</span></div>
+                                <input type="number" id="input_log" value="15.00" class="input-calc w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm font-medium">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Contábeis</label>
+                            <div class="relative">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none"><span class="text-slate-400 text-sm">R$</span></div>
+                                <input type="number" id="input_cont" value="20.00" class="input-calc w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm font-medium">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Cartão PJ</label>
+                            <div class="relative">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none"><span class="text-slate-400 text-sm">R$</span></div>
+                                <input type="number" id="input_cartao" value="30.00" class="input-calc w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm font-medium">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Configuração de % -->
+                    <div class="bg-indigo-50 border border-indigo-100 rounded-xl p-4 mb-6 flex items-center justify-between">
+                        <div>
+                            <h4 class="text-indigo-900 font-semibold text-sm">Porcentagem de Retirada</h4>
+                            <p class="text-indigo-600/80 text-xs mt-1">Sua fatia sobre a sobra</p>
+                        </div>
+                        <div class="relative w-24">
+                            <input type="number" id="input_perc" value="60" class="w-full pr-8 pl-3 py-2 border-none rounded-lg bg-white shadow-sm focus:ring-2 focus:ring-indigo-500 font-bold text-center text-indigo-700">
+                            <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+                                <span class="text-indigo-400 font-bold">%</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Painel de Resultado -->
+                    <div class="bg-slate-800 rounded-2xl p-6 text-white shadow-xl shadow-slate-800/20 mb-6">
+                        <div class="flex justify-between items-end mb-4 pb-4 border-b border-slate-700">
+                            <div>
+                                <p class="text-slate-400 text-sm font-medium mb-1">Sobra Líquida</p>
+                                <p class="text-2xl font-semibold" id="display_sobra">R$ 0,00</p>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-slate-400 text-xs mb-1">Despesas Totais</p>
+                                <p class="text-sm font-medium text-red-400" id="display_despesas">- R$ 0,00</p>
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <p class="text-indigo-300 text-sm font-medium mb-1 flex items-center gap-2">
+                                <i class="fa-solid fa-piggy-bank"></i>
+                                Seu Pró-labore (<span id="display_perc_label">60</span>%)
+                            </p>
+                            <p class="text-4xl font-bold text-emerald-400" id="display_prolabore">R$ 0,00</p>
+                        </div>
+                    </div>
+
+                    <button id="btn_save" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-4 rounded-xl transition-all shadow-lg shadow-indigo-600/30 flex justify-center items-center gap-2 group active:scale-[0.98]">
+                        <i class="fa-solid fa-cloud-arrow-up group-hover:-translate-y-1 transition-transform"></i>
+                        Salvar Aporte do Dia
+                    </button>
+                </div>
+            </div>
+
+            <!-- COLUNA DIREITA: Calendário e Histórico -->
+            <div class="lg:col-span-7 space-y-6 flex flex-col">
+                
+                <!-- Calendário -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+                    <div class="flex flex-col sm:flex-row justify-between items-center mb-6 gap-4">
+                        <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-regular fa-calendar-days text-indigo-500"></i>
+                            Calendário de Aportes
+                        </h2>
+                        
+                        <div class="flex items-center gap-3 bg-slate-50 p-1.5 rounded-lg border border-slate-200">
+                            <button id="btn_prev_month" class="w-8 h-8 flex items-center justify-center rounded bg-white text-slate-500 hover:text-indigo-600 shadow-sm border border-slate-200 transition-colors"><i class="fa-solid fa-chevron-left"></i></button>
+                            <span id="calendar_month_year" class="text-sm font-bold text-slate-700 w-32 text-center capitalize">Mês Ano</span>
+                            <button id="btn_next_month" class="w-8 h-8 flex items-center justify-center rounded bg-white text-slate-500 hover:text-indigo-600 shadow-sm border border-slate-200 transition-colors"><i class="fa-solid fa-chevron-right"></i></button>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-7 gap-1 text-center text-xs font-bold text-slate-400 mb-2 uppercase tracking-wider">
+                        <div>Dom</div><div>Seg</div><div>Ter</div><div>Qua</div><div>Qui</div><div>Sex</div><div>Sáb</div>
+                    </div>
+                    <div id="calendar_grid" class="grid grid-cols-7 gap-1 sm:gap-2 text-sm">
+                        <!-- Dias gerados via JS -->
+                    </div>
+                    
+                    <div class="mt-4 pt-4 border-t border-slate-100 flex justify-between items-center">
+                        <p class="text-sm text-slate-500">Total do Mês:</p>
+                        <p class="text-lg font-bold text-emerald-600" id="calendar_month_total">R$ 0,00</p>
+                    </div>
+                </div>
+
+                <!-- Histórico (Lista) -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex-1 flex flex-col">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-clock-rotate-left text-slate-400"></i>
+                            Últimos Registros
+                        </h2>
+                        <span class="text-xs font-medium bg-slate-100 text-slate-500 px-2 py-1 rounded-md" id="history_count">0 registros</span>
+                    </div>
+                    
+                    <div class="flex-1 min-h-[250px] max-h-[400px] overflow-y-auto custom-scrollbar pr-2" id="history_list">
+                        <!-- Itens do histórico injetados aqui -->
+                        <div class="flex flex-col items-center justify-center h-full text-slate-400 py-8">
+                            <i class="fa-solid fa-inbox text-4xl mb-3 text-slate-200"></i>
+                            <p>Carregando histórico...</p>
+                        </div>
+                    </div>
+                </div>
+                
+            </div>
+        </div>
+    </main>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Ambiente Seguro Colaborativo (Inject das variáveis pelo sistema)
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'calculadora-prolabore-v2';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
+            apiKey: "AIzaSyDoaAYEgTxY0H8xEQqE_mcGtWbMS3PhphE",
+            authDomain: "aporte-pro-labore.firebaseapp.com",
+            projectId: "aporte-pro-labore",
+            storageBucket: "aporte-pro-labore.firebasestorage.app",
+            messagingSenderId: "607485454966",
+            appId: "1:607485454966:web:15ed61f13c626816c58d57"
+        };
+
+        // Estado Global
+        let db, auth;
+        let userId = null;
+        let unsubscribeSnapshot = null;
+        let allRecords = []; // Armazena todos os registros localmente
+        let calendarDate = new Date(); // Mês atual focado no calendário
+        
+        let currentCalcState = { sobra: 0, prolabore: 0, totalDespesas: 0 };
+
+        // Elementos UI Calculator
+        const elDate = document.getElementById('input_date');
+        const elLucro = document.getElementById('input_lucro');
+        const elPub = document.getElementById('input_pub');
+        const elLog = document.getElementById('input_log');
+        const elCont = document.getElementById('input_cont');
+        const elCartao = document.getElementById('input_cartao');
+        const elPerc = document.getElementById('input_perc');
+        
+        const dispSobra = document.getElementById('display_sobra');
+        const dispDespesas = document.getElementById('display_despesas');
+        const dispProlabore = document.getElementById('display_prolabore');
+        const dispPercLabel = document.getElementById('display_perc_label');
+
+        // Utilitários
+        function formatBRL(value) {
+            return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast_container');
+            const toast = document.createElement('div');
+            const bgClass = type === 'success' ? 'bg-emerald-600' : 'bg-red-500';
+            const icon = type === 'success' ? 'fa-check-circle' : 'fa-triangle-exclamation';
+            
+            toast.className = `toast-enter ${bgClass} text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-3 pointer-events-auto`;
+            toast.innerHTML = `<i class="fa-solid ${icon}"></i> <span class="font-medium text-sm">${message}</span>`;
+            
+            container.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.classList.replace('toast-enter', 'toast-exit');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // Lógica de Cálculo
+        function calculate() {
+            const lucro = parseFloat(elLucro.value) || 0;
+            const pub = parseFloat(elPub.value) || 0;
+            const log = parseFloat(elLog.value) || 0;
+            const cont = parseFloat(elCont.value) || 0;
+            const cartao = parseFloat(elCartao.value) || 0;
+            const perc = parseFloat(elPerc.value) || 0;
+
+            const totalDespesas = pub + log + cont + cartao;
+            const sobra = lucro - totalDespesas;
+            
+            // Só calcula pró-labore se houver sobra positiva, senão é 0
+            const prolabore = sobra > 0 ? sobra * (perc / 100) : 0;
+
+            // Atualiza UI
+            dispDespesas.textContent = `- ${formatBRL(totalDespesas)}`;
+            dispSobra.textContent = formatBRL(sobra);
+            
+            // Muda cor da sobra se for negativa
+            if(sobra < 0) {
+                dispSobra.classList.replace('text-white', 'text-red-400');
+            } else {
+                dispSobra.classList.replace('text-red-400', 'text-white');
+            }
+
+            dispPercLabel.textContent = perc;
+            dispProlabore.textContent = formatBRL(prolabore);
+
+            // Salva no estado
+            currentCalcState = { lucro, pub, log, cont, cartao, perc, totalDespesas, sobra, prolabore };
+        }
+
+        // Adiciona listeners a todos os inputs para recalcular na hora
+        [elLucro, elPub, elLog, elCont, elCartao, elPerc].forEach(input => {
+            input.addEventListener('input', calculate);
+        });
+
+        // Inicialização do Firebase
+        async function initApp() {
+            try {
+                // Previne erro se não houver config injetada (rodando fora do preview)
+                if(!firebaseConfig.apiKey) {
+                    document.getElementById('sync_status').textContent = 'Modo Local';
+                    document.getElementById('history_list').innerHTML = `<div class="p-4 text-center text-slate-500">Firebase não configurado.</div>`;
+                    return;
+                }
+
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                // Autenticação OBRIGATÓRIA antes de qualquer query
+                if (typeof __initial_auth_token !== 'undefined') {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                
+                userId = auth.currentUser.uid;
+                document.getElementById('sync_status').innerHTML = '<i class="fa-solid fa-circle-check text-emerald-400 mr-1"></i> Conectado';
+                
+                // Carrega histórico
+                loadHistory();
+
+            } catch (error) {
+                console.error("Erro na inicialização:", error);
+                document.getElementById('sync_status').textContent = 'Erro de Conexão';
+                showToast('Erro ao conectar ao banco de dados', 'error');
+            }
+        }
+
+        // Carregar Histórico em Tempo Real
+        function loadHistory() {
+            if (!userId || !db) return;
+
+            // REGRA 1 E 2: Caminho estrito e sem queries complexas
+            const path = `artifacts/${appId}/users/${userId}/aportes`;
+            const aportesRef = collection(db, path);
+            
+            if (unsubscribeSnapshot) unsubscribeSnapshot();
+
+            unsubscribeSnapshot = onSnapshot(aportesRef, (snapshot) => {
+                const records = [];
+                snapshot.forEach((doc) => {
+                    records.push({ id: doc.id, ...doc.data() });
+                });
+
+                // Ordenação em memória (Regra 2) - Mais recente primeiro
+                records.sort((a, b) => b.timestamp - a.timestamp);
+                
+                allRecords = records; 
+                renderHistory();
+                renderCalendar();
+            }, (error) => {
+                console.error("Erro no onSnapshot", error);
+                showToast("Erro ao sincronizar dados", "error");
+            });
+        }
+
+        // Salvar novo registro
+        async function saveRecord() {
+            if (!userId || !db) {
+                showToast("Aguarde a conexão com o banco de dados.", "error");
+                return;
+            }
+
+            const dateStringVal = elDate.value;
+            if (!dateStringVal) {
+                showToast("Por favor, selecione uma data.", "error");
+                return;
+            }
+
+            const btn = document.getElementById('btn_save');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Salvando...';
+
+            try {
+                // Ajusta a data para o meio-dia da data selecionada para evitar problemas de fuso horário
+                const [ano, mes, dia] = dateStringVal.split('-');
+                const recordDate = new Date(ano, mes - 1, dia, 12, 0, 0);
+
+                const docData = {
+                    ...currentCalcState,
+                    timestamp: recordDate.getTime(),
+                    dateString: recordDate.toISOString(),
+                };
+
+                const path = `artifacts/${appId}/users/${userId}/aportes`;
+                await addDoc(collection(db, path), docData);
+                
+                showToast("Aporte salvo com sucesso!");
+                
+                // Limpa o lucro para o próximo dia (opcional, pode remover se preferir manter)
+                elLucro.value = ''; 
+                elLucro.focus();
+                calculate(); // Recalcula com zero
+
+            } catch (error) {
+                console.error("Erro ao salvar:", error);
+                showToast("Erro ao salvar o registro.", "error");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up group-hover:-translate-y-1 transition-transform"></i> Salvar Aporte do Dia';
+            }
+        }
+
+        // Deletar registro
+        async function deleteRecord(id) {
+            if (!userId || !db) return;
+            try {
+                const path = `artifacts/${appId}/users/${userId}/aportes`;
+                await deleteDoc(doc(db, path, id));
+                showToast("Registro removido.");
+            } catch (error) {
+                console.error("Erro ao deletar", error);
+                showToast("Erro ao deletar.", "error");
+            }
+        }
+
+        // Renderizar Lista de Histórico
+        function renderHistory() {
+            const listEl = document.getElementById('history_list');
+            document.getElementById('history_count').textContent = `${allRecords.length} registros`;
+            
+            if (allRecords.length === 0) {
+                listEl.innerHTML = `
+                    <div class="flex flex-col items-center justify-center h-full text-slate-400 py-12">
+                        <i class="fa-solid fa-folder-open text-4xl mb-3 text-slate-200"></i>
+                        <p class="text-sm">Nenhum aporte salvo ainda.</p>
+                    </div>`;
+                return;
+            }
+
+            listEl.innerHTML = '';
+            
+            allRecords.forEach(record => {
+                const date = new Date(record.timestamp);
+                const dataFormatada = date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+                const horaFormatada = date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+                
+                const item = document.createElement('div');
+                item.className = 'group flex items-center justify-between p-4 bg-slate-50 hover:bg-slate-100 border border-slate-100 rounded-xl mb-3 transition-colors';
+                
+                item.innerHTML = `
+                    <div class="flex flex-col">
+                        <span class="text-xs font-semibold text-slate-400 mb-1 flex items-center gap-1">
+                            <i class="fa-regular fa-calendar text-slate-300"></i> ${dataFormatada} às ${horaFormatada}
+                        </span>
+                        <div class="flex items-end gap-3">
+                            <div>
+                                <p class="text-[10px] text-slate-500 uppercase tracking-wide">Pró-labore</p>
+                                <p class="text-lg font-bold text-emerald-600">${formatBRL(record.prolabore)}</p>
+                            </div>
+                            <div class="hidden sm:block border-l border-slate-200 pl-3">
+                                <p class="text-[10px] text-slate-500 uppercase tracking-wide">Lucro Base</p>
+                                <p class="text-sm font-semibold text-slate-700">${formatBRL(record.lucro)}</p>
+                            </div>
+                        </div>
+                    </div>
+                    <button class="btn-delete w-8 h-8 rounded-full bg-white border border-slate-200 text-slate-400 hover:text-red-500 hover:border-red-200 shadow-sm flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all focus:opacity-100" data-id="${record.id}" title="Excluir">
+                        <i class="fa-solid fa-trash-can text-sm"></i>
+                    </button>
+                `;
+                listEl.appendChild(item);
+            });
+
+            // Atrelar eventos de delete
+            document.querySelectorAll('.btn-delete').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const id = e.currentTarget.getAttribute('data-id');
+                    deleteRecord(id);
+                });
+            });
+        }
+
+        // Lógica do Calendário Gráfico
+        function renderCalendar() {
+            const monthYearLabel = document.getElementById('calendar_month_year');
+            const grid = document.getElementById('calendar_grid');
+            
+            const year = calendarDate.getFullYear();
+            const month = calendarDate.getMonth();
+            
+            // Atualiza Label (ex: Junho 2024)
+            const monthNames = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+            monthYearLabel.textContent = `${monthNames[month]} ${year}`;
+            
+            grid.innerHTML = '';
+            
+            const firstDay = new Date(year, month, 1).getDay(); // 0 (Dom) a 6 (Sab)
+            const daysInMonth = new Date(year, month + 1, 0).getDate(); // Quantidade de dias no mês
+            
+            // Preencher espaços vazios (Dias do mês anterior na primeira semana)
+            for (let i = 0; i < firstDay; i++) {
+                const emptyDiv = document.createElement('div');
+                emptyDiv.className = 'p-2 rounded-lg bg-transparent';
+                grid.appendChild(emptyDiv);
+            }
+            
+            // Agrupar aportes por dia do mês selecionado
+            const aportesPorDia = {};
+            let somaTotalMes = 0;
+
+            allRecords.forEach(record => {
+                const date = new Date(record.timestamp);
+                if (date.getFullYear() === year && date.getMonth() === month) {
+                    const day = date.getDate();
+                    if (!aportesPorDia[day]) aportesPorDia[day] = 0;
+                    aportesPorDia[day] += record.prolabore; // Soma o prolabore se tiver + de 1 save no dia
+                    somaTotalMes += record.prolabore;
+                }
+            });
+            
+            document.getElementById('calendar_month_total').textContent = formatBRL(somaTotalMes);
+
+            const hoje = new Date();
+            const isCurrentMonthView = hoje.getFullYear() === year && hoje.getMonth() === month;
+            const hojeDia = hoje.getDate();
+            
+            // Preencher os dias reais do mês
+            for (let i = 1; i <= daysInMonth; i++) {
+                const dayDiv = document.createElement('div');
+                
+                const isToday = isCurrentMonthView && i === hojeDia;
+                const aporteDoDia = aportesPorDia[i] || 0;
+                const temAporte = aporteDoDia > 0;
+                
+                let baseClasses = 'relative p-1 sm:p-2 rounded-lg border flex flex-col items-center justify-center min-h-[50px] sm:min-h-[64px] transition-all overflow-hidden group ';
+                
+                // Estilização baseada no status do dia
+                if (temAporte) {
+                    baseClasses += 'bg-emerald-50 border-emerald-200 shadow-sm hover:shadow-md';
+                } else if (isToday) {
+                    baseClasses += 'bg-indigo-50 border-indigo-300 ring-2 ring-indigo-100';
+                } else {
+                    baseClasses += 'bg-slate-50 border-slate-100 hover:bg-slate-100/80';
+                }
+                
+                dayDiv.className = baseClasses;
+                
+                let numClass = isToday ? 'text-indigo-600 font-bold' : 'text-slate-500 font-medium';
+                if (temAporte && !isToday) numClass = 'text-emerald-700 font-bold';
+                
+                let html = `<span class="text-xs sm:text-sm ${numClass} z-10">${i}</span>`;
+                
+                if (temAporte) {
+                    // Valor visível no calendário (arredondado para caber em telas menores)
+                    html += `<span class="text-[9px] sm:text-[11px] font-extrabold text-emerald-600 mt-0.5 sm:mt-1 tracking-tighter whitespace-nowrap z-10">
+                                R$ ${Math.floor(aporteDoDia)}
+                             </span>`;
+                    
+                    // Tooltip nativo no hover informando valor com centavos
+                    dayDiv.title = `Aporte: ${formatBRL(aporteDoDia)}`;
+                    
+                    // Decoração de fundo sutil
+                    html += `<div class="absolute bottom-0 right-0 w-6 h-6 bg-emerald-100 rounded-tl-full opacity-50 -z-0"></div>`;
+                }
+                
+                dayDiv.innerHTML = html;
+                grid.appendChild(dayDiv);
+            }
+        }
+
+        // Navegação do Calendário
+        document.getElementById('btn_prev_month').addEventListener('click', () => {
+            calendarDate.setMonth(calendarDate.getMonth() - 1);
+            renderCalendar();
+        });
+
+        document.getElementById('btn_next_month').addEventListener('click', () => {
+            calendarDate.setMonth(calendarDate.getMonth() + 1);
+            renderCalendar();
+        });
+
+        // Inicialização Global
+        document.getElementById('btn_save').addEventListener('click', saveRecord);
+
+        window.addEventListener('DOMContentLoaded', () => {
+            // Setar data de hoje no input de data automaticamente
+            const today = new Date();
+            const yyyy = today.getFullYear();
+            const mm = String(today.getMonth() + 1).padStart(2, '0');
+            const dd = String(today.getDate()).padStart(2, '0');
+            elDate.value = `${yyyy}-${mm}-${dd}`;
+
+            // Calcula inicialmente com os valores padrão que estão no HTML
+            calculate(); 
+            // Desenha o calendário vazio até conectar no Firebase
+            renderCalendar(); 
+            // Inicia conexão
+            initApp();
+        });
+
+    </script>
+</body>
+</html>
